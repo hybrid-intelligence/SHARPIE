@@ -58,25 +58,52 @@ function clearAllVisualFeedback() {
 
 // If a key is pressed
 document.addEventListener('keydown', function(event) {
-    // If the agent does not allow multiple keybord inputs
-    if(!multipleInputs){
-        inputsForwarded = [];
+    //console.debug("[input listener] Key pressed for:", event.key, "Repeat:", event.repeat);
+    //console.debug("[input listener] inputsForwarded: ", inputsForwarded.length, " inputsForwarded: ", inputsForwarded);
+    const input = event.key;
+
+    // Check if the input is in the list of listened inputs
+    // If not, we ignore it immediately and do not prevent default behavior
+    if (!inputsListened.includes(input)) return;
+    // Prevent default behavior for listened keys
+    // This is important to avoid unwanted scrolling or other browser actions
+    event.preventDefault();
+
+    if (!multipleInputs && inputsForwarded.length > 0) {
+        // A single-input action is still pending; drop this press.
+        event.stopImmediatePropagation();
+        return;
     }
-    for (var i = 0; i < inputsListened.length; i++) {
-        var input = inputsListened[i];
-        if (event.key === input && inputsForwarded.indexOf(event.key) === -1) {
-            inputsForwarded.push(event.key);
-            showKeyPressed(event.key);
-            showFeedback(event.key);
-        }
+
+    // For both single-input and multiple-input actions, 
+    // we only want to register the first press of a key until it is released
+    if (inputsForwarded.includes(input)) {
+        // The key has already been forwarded, so we ignore this until released and actioned.
+        event.stopImmediatePropagation();
+        return;
     }
-});
+
+    // If the key is being held down, we ignore it (to avoid repeated events)
+    // This is important for single-input actions, where we only want to register the first press
+    // But disabled here to allow user to hold down a key for multiple single-input actions 
+    // (e.g., holding down a key to keep moving in a game - eg: mountain car)
+    // if (event.repeat) return;
+
+    // Applicable for both single-input and multiple-input actions: we forward the input if it is not already forwarded
+    if (!inputsForwarded.includes(input)) {
+        inputsForwarded.push(input);
+        // console.debug("[inputListener] Adding inputsForwarded: ", inputsForwarded.length, " inputsForwarded: ", inputsForwarded);
+        showKeyPressed(input);
+        showFeedback(input);
+    }
+    // Use capture phase to ensure we catch the event before it reaches other listeners
+}, { capture: true });
 
 // If a key is up we remove it
 document.addEventListener('keyup', function(event) {
     var index = inputsForwarded.indexOf(event.key);
     if (index > -1) {
-        inputsForwarded.splice(index, 1);
+        //inputsForwarded.splice(index, 1);
         hideKeyPressed(event.key);
     }
 });
