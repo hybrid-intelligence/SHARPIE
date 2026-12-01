@@ -39,7 +39,7 @@ jobs:
           pip install -e ".[test]"
 
       - name: Run tests
-        run: pytest --cov
+        run: pytest
         env:
           SHARPIE_GALLERY_DIR: ${{ github.workspace }}/SHARPIE_Gallery
 

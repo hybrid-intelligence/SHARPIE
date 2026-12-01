@@ -118,7 +118,7 @@ DJANGO_SETTINGS_MODULE = "sharpie.webserver.server.settings"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config"]
+addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov"]
 markers = [
     "redis: starts a real Redis server (needs redis-server installed)",
 ]
