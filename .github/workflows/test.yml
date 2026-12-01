@@ -30,13 +30,16 @@ jobs:
       - name: Install graphviz
         run: sudo apt-get install -y graphviz graphviz-dev
 
+      - name: Install Redis
+        run: sudo apt-get install -y redis-server
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[test]"
 
       - name: Run tests
-        run: pytest --cov
+        run: pytest
         env:
           SHARPIE_GALLERY_DIR: ${{ github.workspace }}/SHARPIE_Gallery
 
