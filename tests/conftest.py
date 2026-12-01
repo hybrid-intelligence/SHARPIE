@@ -1,8 +1,6 @@
 """Shared pytest fixtures for SHARPIE's tests."""
-import base64
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pytest
 from channels.testing import WebsocketCommunicator
@@ -12,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from sharpie.benchmark import noop_environment
+from sharpie.runner.manage import encode_frame
 from sharpie.webserver.accounts.models import Participant
 from sharpie.webserver.experiment.models import Agent, Environment, Experiment
 from sharpie.webserver.runner.models import Runner
@@ -30,9 +29,8 @@ def in_memory_channel_layer(settings):
 
 @pytest.fixture
 def jpeg_frame():
-    """A small black image, encoded the way the runner encodes frames."""
-    _, buffer = cv2.imencode('.jpg', np.zeros((8, 8, 3), dtype=np.uint8))
-    return base64.b64encode(buffer.tobytes()).decode()
+    """A small black frame, encoded the way the runner sends frames."""
+    return encode_frame(np.zeros((8, 8, 3), dtype=np.uint8))
 
 
 @pytest.fixture
