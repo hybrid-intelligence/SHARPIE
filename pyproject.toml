@@ -55,6 +55,7 @@ test = [
     "pytest-asyncio>=1.0",
     "pytest-redis>=3.0",
     "playwright>=1.40",
+    "pytest-playwright-asyncio>=0.10",
 ]
 
 docs = [
@@ -113,7 +114,8 @@ relative_files = true
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "sharpie.webserver.server.settings"
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "session"
+asyncio_default_fixture_loop_scope = "session"
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov"]
 markers = [
