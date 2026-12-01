@@ -16,6 +16,7 @@ SHARPIE can only be installed in development mode using pip:
    pip install -e .[docs] # if you want to contribute to the documentation
    pip install -e .[dev] # if you want to edit SHARPIE and contribute a bugfix
    pip install -e .[dev,docs] # if you want to contribute a new feature or improvement, you will likely need to update the docs
+   playwright install chromium # if you want to run the tests: some of them open SHARPIE's pages in a real browser
 
 SHARPIE cannot be run directly without installation because of fully specified import paths that are required for packaging and distribution using pip.
 
