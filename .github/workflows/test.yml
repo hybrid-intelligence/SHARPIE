@@ -46,9 +46,6 @@ jobs:
         env:
           SHARPIE_GALLERY_DIR: ${{ github.workspace }}/SHARPIE_Gallery
 
-      - name: Run the Daphne tests
-        run: pytest -m daphne
-
       - name: Coverage comment
         if: github.ref != 'refs/heads/main'
         uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7

@@ -115,8 +115,8 @@ DJANGO_SETTINGS_MODULE = "sharpie.webserver.server.settings"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov", "-m", "not daphne"]
+addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov"]
 markers = [
     "redis: starts a real Redis server (needs redis-server installed)",
-    "daphne: starts a real Daphne server and a browser; run on its own with -m daphne",
+    "daphne: starts a real Daphne server and a browser; runs first (see tests/conftest.py)",
 ]

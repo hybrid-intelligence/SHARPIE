@@ -137,5 +137,14 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, r
     if not any(item.get_closest_marker('daphne') for item in request.session.items):
         return
     from django.conf import settings
-    settings.DATABASES['default'].setdefault('TEST', {})['NAME'] = str(
-        tmp_path_factory.mktemp('db') / 'test.sqlite3')
+    database = settings.DATABASES['default']
+    database.setdefault('TEST', {})['NAME'] = str(tmp_path_factory.mktemp('db') / 'test.sqlite3')
+    # The test database is thrown away after the run, so don't wait for the disk on each write.
+    database.setdefault('OPTIONS', {})['init_command'] = 'PRAGMA synchronous=OFF'
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(items):
+    """Run the Daphne tests first: Daphne is started by forking the test process, which is only
+    safe while no other threads are running."""
+    items.sort(key=lambda item: item.get_closest_marker('daphne') is None)
