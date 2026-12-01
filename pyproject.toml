@@ -40,11 +40,7 @@ dynamic = ["dependencies"]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "pytest-django>=4.5",
-    "pytest-asyncio>=1.0",
-    "pytest-redis>=3.0",
+    "SHARPIE[test]",
     "black>=23.0",
     "ruff>=0.1.0",
     "mypy>=1.0",
