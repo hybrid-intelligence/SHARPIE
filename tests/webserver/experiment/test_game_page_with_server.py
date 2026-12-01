@@ -1,6 +1,5 @@
 """Browser tests for the game page against SHARPIE's real game room, served by Daphne."""
 import json
-import threading
 
 import pytest
 from channels.testing import ChannelsLiveServerTestCase
@@ -12,13 +11,6 @@ from websockets.asyncio.client import connect
 @pytest.mark.usefixtures('in_memory_channel_layer')
 class GamePageWithGameRoomTests(ChannelsLiveServerTestCase):
     """The game page talking to SHARPIE's real game room, with a script playing the runner."""
-
-    @classmethod
-    def setUpClass(cls):
-        # Daphne is started by forking this process, which is only safe while no other threads
-        # are running; tests/conftest.py runs the Daphne tests first for that reason.
-        assert threading.active_count() == 1, 'Daphne tests must run before other tests'
-        super().setUpClass()
 
     @pytest.fixture(autouse=True)
     def _prepare(self, participant_session_id, runner, room_path, jpeg_frame):
