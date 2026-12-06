@@ -54,6 +54,7 @@ test = [
     "pytest-django>=4.5",
     "pytest-asyncio>=1.0",
     "pytest-redis>=3.0",
+    "playwright>=1.40",
 ]
 
 docs = [
@@ -117,4 +118,5 @@ testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov"]
 markers = [
     "redis: starts a real Redis server (needs redis-server installed)",
+    "daphne: starts a real Daphne server and a browser; runs first (see tests/conftest.py)",
 ]

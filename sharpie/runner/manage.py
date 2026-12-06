@@ -56,6 +56,13 @@ def sanitize_data(data):
     else:
         return data
 
+def encode_frame(frame):
+    """Encode a rendered frame as the base64 JPEG string sent to the webserver."""
+    # Encode numpy frame as JPEG (faster than WebP)
+    _, buffer = cv2.imencode('.jpg', frame.astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    # Convert numpy array to bytes before base64 encoding
+    return base64.b64encode(buffer.tobytes()).decode('utf-8')
+
 def send_message(websocket, env, step_count, terminated, truncated, obs, actions, reward):
     """Send a message to the webserver.
 
@@ -67,10 +74,7 @@ def send_message(websocket, env, step_count, terminated, truncated, obs, actions
     frame = env.render()
     step_count += 1
 
-    # Encode numpy frame as JPEG (faster than WebP)
-    _, buffer = cv2.imencode('.jpg', frame.astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 85])
-    # Convert numpy array to bytes before base64 encoding
-    image_base64 = base64.b64encode(buffer.tobytes()).decode('utf-8')
+    image_base64 = encode_frame(frame)
 
     # Create message to send to server
     group_message = {

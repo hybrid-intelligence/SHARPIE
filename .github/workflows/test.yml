@@ -38,6 +38,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[test]"
 
+      - name: Install the browser
+        run: playwright install --with-deps chromium
+
       - name: Run tests
         run: pytest
         env:
