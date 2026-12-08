@@ -1,4 +1,5 @@
 """Shared pytest fixtures for SHARPIE's tests."""
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -148,3 +149,10 @@ def pytest_collection_modifyitems(items):
     """Run the Daphne tests first: Daphne is started by forking the test process, which is only
     safe while no other threads are running."""
     items.sort(key=lambda item: item.get_closest_marker('daphne') is None)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Stop a Daphne test from forking the test process while other threads are running."""
+    if item.get_closest_marker('daphne') and threading.active_count() > 1:
+        pytest.fail('Daphne tests must run before other tests')
