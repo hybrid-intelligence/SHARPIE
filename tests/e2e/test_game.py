@@ -1,4 +1,4 @@
-"""End-to-end tests: a whole game with the real server, Redis, runner and simulated participant."""
+"""End-to-end tests: a whole game with the real server, Redis, runner and Chromium."""
 import asyncio
 import copy
 import subprocess
@@ -10,8 +10,8 @@ from asgiref.sync import sync_to_async
 from channels.testing import ChannelsLiveServerTestCase
 from django.conf import settings
 from django.test import override_settings
+from playwright.async_api import async_playwright, expect
 
-from sharpie.benchmark.participant_simulator import ParticipantSimulator
 from sharpie.webserver.data.models import Record, Session
 
 pytestmark = [pytest.mark.daphne, pytest.mark.redis]
@@ -29,7 +29,7 @@ def sharpie_channel_layer_on_test_redis(redis_proc):
 
 
 class OneParticipantPlaysAnEpisodeTests(ChannelsLiveServerTestCase):
-    """One simulated participant plays a whole NoOp episode with the real runner."""
+    """One participant plays a whole NoOp episode in Chromium with the real runner."""
 
     @pytest.fixture(autouse=True)
     def _prepare(self, experiment, participant_session_id, runner, room_path):
@@ -50,15 +50,21 @@ class OneParticipantPlaysAnEpisodeTests(ChannelsLiveServerTestCase):
         runner_program.wait()
 
     async def test_one_participant_plays_an_episode(self):
-        """The episode runs to the end, its steps are recorded, and the runner is free again."""
-        simulator = ParticipantSimulator(participant_id='1', session_cookie=self.session_id,
-                                         ws_url=self.live_server_ws_url + self.room_path,
-                                         role='agent_0', num_steps=MAX_STEPS, seed=0)
+        """The page shows every step and the end of the experiment, the steps are recorded,
+        and the runner is free again."""
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch()
+            page = await browser.new_page()
+            await page.context.add_cookies([{'name': 'sessionid', 'value': self.session_id,
+                                             'url': self.live_server_url}])
+            await page.goto(self.live_server_url + self.room_path)
 
-        metrics = await asyncio.wait_for(simulator.run(), timeout=60)
+            completed = page.get_by_text('This experiment is completed')
+            await expect(completed).to_be_visible(timeout=60_000)
+            await page.get_by_role('button', name='Details').click()
+            await expect(page.get_by_text(f'Step {MAX_STEPS + 1}')).to_be_visible()
+            await browser.close()
 
-        self.assertTrue(metrics.connected)
-        self.assertEqual(metrics.errors, [])
         session = await sync_to_async(Session.objects.get)()
         for _ in range(100):
             await sync_to_async(session.refresh_from_db)()
