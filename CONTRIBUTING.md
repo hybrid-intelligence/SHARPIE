@@ -37,10 +37,9 @@ To get started with SHARPIE:
     - Tag a maintainer for review.
 
 ### Running the Tests
-The tests use pytest. With the development installation (`pip install -e .[dev]`), run them from the repository root:
+The tests use pytest. With the development installation (`pip install -e .[dev]`), run them from the repository root; this runs all the tests and reports the coverage:
 ```bash
 pytest
-pytest --cov        # with a coverage report
 ```
 
 ## 3. Documentation

@@ -1,6 +1,7 @@
 """Shared pytest fixtures for SHARPIE's tests."""
 from pathlib import Path
 
+import numpy as np
 import pytest
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import User
@@ -9,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from sharpie.benchmark import noop_environment
+from sharpie.runner.manage import encode_frame
 from sharpie.webserver.accounts.models import Participant
 from sharpie.webserver.experiment.models import Agent, Environment, Experiment
 from sharpie.webserver.runner.models import Runner
@@ -23,6 +25,12 @@ ROOM = 'room1'
 def in_memory_channel_layer(settings):
     """Use Channels' in-memory channel layer instead of Redis."""
     settings.CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+
+
+@pytest.fixture
+def jpeg_frame():
+    """A small black frame, encoded the way the runner sends frames."""
+    return encode_frame(np.zeros((8, 8, 3), dtype=np.uint8))
 
 
 @pytest.fixture
@@ -119,3 +127,24 @@ async def room_connection(room_path):
     yield connection
     for communicator in communicators:
         await communicator.disconnect()
+
+
+@pytest.fixture(scope='session')
+def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, request,
+                                 tmp_path_factory):
+    """When Daphne tests run, keep the SQLite test database in a file, so Daphne's separate
+    process can open it; other runs keep the faster in-memory database."""
+    if not any(item.get_closest_marker('daphne') for item in request.session.items):
+        return
+    from django.conf import settings
+    database = settings.DATABASES['default']
+    database.setdefault('TEST', {})['NAME'] = str(tmp_path_factory.mktemp('db') / 'test.sqlite3')
+    # The test database is thrown away after the run, so don't wait for the disk on each write.
+    database.setdefault('OPTIONS', {})['init_command'] = 'PRAGMA synchronous=OFF'
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(items):
+    """Run the Daphne tests first: Daphne is started by forking the test process, which is only
+    safe while no other threads are running."""
+    items.sort(key=lambda item: item.get_closest_marker('daphne') is None)
