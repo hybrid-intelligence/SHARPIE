@@ -257,7 +257,7 @@ def update_single_agent(agent_name, policy_module, s, a, r, s_prime, done):
     except Exception as e:
         logging.warning(f"Policy update failed for {agent_name}: {e}")
 
-def train_policies(policy_modules, intervals, step, s, a, r, term, trunc, settings):
+def train_policies(policy_modules, intervals, step, s, a, r, s_prime, term, trunc, settings):
     """
     Coordinates training for all agents. 
     Determines eligibility based on intervals and delegates the update.
@@ -276,7 +276,7 @@ def train_policies(policy_modules, intervals, step, s, a, r, term, trunc, settin
         
         # 2. Execution
         if should_train:
-            update_single_agent(agent_name, policy_module, s, a, r, s_prime=r, done=done)
+            update_single_agent(agent_name, policy_module, s, a, r, s_prime=s_prime, done=done)
 
 def run_episode(websocket, environment_settings, agents_settings, experiment_settings):
     """Step through a whole episode, potentially with learning"""
@@ -310,7 +310,7 @@ def run_episode(websocket, environment_settings, agents_settings, experiment_set
 
         if step_count > 0:
             train_policies(
-                policy_modules, checkpoint_intervals, step_count, last_obs, last_actions, final_reward, terminated, truncated, agents_settings)
+                policy_modules, checkpoint_intervals, step_count, last_obs, last_actions, final_reward, current_obs, terminated, truncated, agents_settings)
 
         # --- PHASE B: Act and Step ---
         # Prepare for the next transition
@@ -337,7 +337,7 @@ def run_episode(websocket, environment_settings, agents_settings, experiment_set
     send_message(websocket, env, step_count, terminated, truncated, current_obs, last_actions, final_reward)
     
     train_policies(
-        policy_modules, checkpoint_intervals, step_count, last_obs, last_actions, final_reward, terminated, truncated, agents_settings
+        policy_modules, checkpoint_intervals, step_count, last_obs, last_actions, final_reward, current_obs, terminated, truncated, agents_settings
     )
 
 
