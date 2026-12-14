@@ -4,15 +4,12 @@ import threading
 
 import pytest
 from channels.testing import ChannelsLiveServerTestCase
-from django.test import override_settings
 from playwright.async_api import async_playwright, expect
 from websockets.asyncio.client import connect
 
-IN_MEMORY_CHANNEL_LAYER = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
-
 
 @pytest.mark.daphne
-@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNEL_LAYER)
+@pytest.mark.usefixtures('in_memory_channel_layer')
 class GamePageWithGameRoomTests(ChannelsLiveServerTestCase):
     """The game page talking to SHARPIE's real game room, with a script playing the runner."""
 
