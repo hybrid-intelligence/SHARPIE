@@ -12,7 +12,7 @@ from sharpie.webserver.data.models import Record, Session
 from sharpie.webserver.experiment.models import Policy
 from sharpie.webserver.runner.models import Runner
 
-FAKE_POLICY = Path(__file__).with_name('fake_policy.py')
+PARTICIPANT_INPUT_POLICY = Path(__file__).parents[1] / 'util' / 'participant_input_policy.py'
 MAX_STEPS = 3
 TIMEOUT = 30
 
@@ -53,7 +53,8 @@ class RunnerWithGameRoomTests(ChannelsLiveServerTestCase):
     def add_policy(self, inputs_type):
         """Let the fake policy play the agent, with the participant's inputs used as inputs_type."""
         self.agent.policy = Policy.objects.create(
-            name='Fake', filepaths={'policy': str(FAKE_POLICY)}, checkpoint_interval=1)
+            name='Participant input', filepaths={'policy': str(PARTICIPANT_INPUT_POLICY)},
+            checkpoint_interval=1)
         self.agent.inputs_type = inputs_type
         self.agent.save()
 
