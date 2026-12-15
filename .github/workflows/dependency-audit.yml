@@ -1,0 +1,206 @@
+name: Dependency Audit
+
+# Daily vulnerability audit of SHARPIE's dependencies against the OSV and PyPI
+# advisories, in two views:
+#
+#   audit-ci         a fresh `pip install -e .` resolution, i.e. what a new
+#                    installation of the project gets today
+#   audit-production the exact versions installed in the production venv,
+#                    i.e. what the deployed server is running
+#
+# Findings are collected into a single open GitHub issue titled
+# "Dependency audit findings" with one section per view; a fully clean audit
+# closes it. How to remediate findings is documented in CONTRIBUTING.md
+# (section "Dependency Vulnerability Audit").
+
+on:
+  schedule:
+    - cron: '43 5 * * *' # daily 05:43 UTC; scheduled runs always use the default branch
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # -------- Fresh resolution, as a new install would get it --------
+
+  audit-ci:
+    name: Audit fresh install
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v3
+        with:
+          python-version: '3.13'
+
+      - name: Install SHARPIE with runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Freeze resolved dependency versions
+        run: pip freeze > "$RUNNER_TEMP/frozen.txt"
+
+      - name: Install pip-audit
+        # Installed after freezing, so the audit scope is exactly SHARPIE's
+        # dependency closure and not pip-audit's own dependencies.
+        run: pip install pip-audit
+
+      - name: Run pip-audit
+        id: audit
+        continue-on-error: true
+        # Escape hatch: add one "--ignore-vuln <ID>" per deliberately accepted
+        # advisory, with a one-line justification next to it.
+        # In requirements mode the frozen "-e ...#SHARPIE" line is skipped by
+        # --skip-editable, and --strict turns every other skip or collection
+        # failure into an error instead of a silent pass.
+        run: pip-audit -r "$RUNNER_TEMP/frozen.txt" --skip-editable --strict --format json --output "$RUNNER_TEMP/audit-ci.json"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-ci-report
+          path: ${{ runner.temp }}/audit-ci.json
+          if-no-files-found: ignore
+
+      - name: Fail on findings
+        if: steps.audit.outcome == 'failure'
+        run: exit 1
+
+  # -------- The production venv, on the self-hosted runner --------
+
+  audit-production:
+    name: Audit production venv
+    runs-on: self-hosted
+    timeout-minutes: 25
+    permissions: {} # no checkout, no code from the repository is executed
+    steps:
+      - name: Run pip-audit against the production venv
+        id: audit
+        continue-on-error: true
+        # Read-only for the production environment: it freezes the exact
+        # versions installed in the production venv (pip freeze) and audits
+        # them with an isolated pipx environment, so nothing is installed
+        # into the venv itself.
+        run: |
+          PROD_PIP=/var/www/sharpie/venv/bin/pip
+          if [ ! -x "$PROD_PIP" ]; then
+            echo "::error::Production venv pip not found at $PROD_PIP"
+            exit 1
+          fi
+          "$PROD_PIP" freeze > "$RUNNER_TEMP/prod-frozen.txt"
+          if command -v pipx >/dev/null 2>&1; then
+            pipx run pip-audit -r "$RUNNER_TEMP/prod-frozen.txt" --skip-editable --strict \
+              --format json --output "$RUNNER_TEMP/audit-prod.json"
+          else
+            echo "::warning::pipx not found on the runner; falling back to pip install --user"
+            python3 -m pip install --quiet --user pip-audit
+            "$(python3 -m site --user-base)/bin/pip-audit" -r "$RUNNER_TEMP/prod-frozen.txt" --skip-editable --strict \
+              --format json --output "$RUNNER_TEMP/audit-prod.json"
+          fi
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-prod-report
+          path: ${{ runner.temp }}/audit-prod.json
+          if-no-files-found: ignore
+
+      - name: Fail on findings
+        if: steps.audit.outcome == 'failure'
+        run: exit 1
+
+  # -------- Single writer for the findings issue --------
+
+  report:
+    name: Manage the findings issue
+    needs: [audit-ci, audit-production]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audit-*-report
+          path: .
+
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const TITLE = 'Dependency audit findings';
+            const { owner, repo } = context.repo;
+            const today = new Date().toISOString().slice(0, 10);
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+            const views = [
+              { label: 'Fresh install (CI resolution)', file: 'audit-ci-report/audit-ci.json' },
+              { label: 'Production venv (/var/www/sharpie/venv)', file: 'audit-prod-report/audit-prod.json' },
+            ];
+
+            function section(view) {
+              let data;
+              try {
+                data = JSON.parse(fs.readFileSync(view.file, 'utf8'));
+              } catch (e) {
+                return { clean: false, text: `_No report available; the audit job failed before producing one. See the [workflow run](${runUrl})._` };
+              }
+              const rows = [];
+              for (const dep of data.dependencies || []) {
+                for (const v of dep.vulns || []) {
+                  const ids = [v.id].concat(v.aliases || []).join(', ');
+                  const fix = (v.fix_versions && v.fix_versions.length) ? v.fix_versions.join(', ') : 'none';
+                  rows.push(`| ${dep.name} | ${dep.version} | ${ids} | ${fix} |`);
+                }
+              }
+              if (rows.length === 0) {
+                return { clean: true, text: 'No known vulnerabilities.' };
+              }
+              return {
+                clean: false,
+                text: '| Package | Installed | Advisory | First fixed in |\n|---|---|---|---|\n' + rows.join('\n'),
+              };
+            }
+
+            let clean = true;
+            let body = '# Dependency audit findings\n\n'
+              + `Last failing audit: **${today}** ([run](${runUrl}))\n\n`
+              + 'Fixes reach production by raising the affected package floor in `requirements.txt`; '
+              + 'see CONTRIBUTING.md, section "Dependency Vulnerability Audit". '
+              + 'A fully clean audit closes this issue.';
+            for (const view of views) {
+              const res = section(view);
+              if (!res.clean) clean = false;
+              body += `\n## ${view.label}\n\n${res.text}\n`;
+            }
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const existing = issues.find(i => i.title === TITLE && !i.pull_request);
+
+            if (!clean) {
+              if (existing) {
+                await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+              } else {
+                await github.rest.issues.create({ owner, repo, title: TITLE, body });
+              }
+            } else if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number,
+                body: `Fully clean audit (CI and production) on ${today}. Closing.`,
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: existing.number,
+                state: 'closed', state_reason: 'completed',
+              });
+            }
