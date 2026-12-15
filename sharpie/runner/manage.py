@@ -349,6 +349,7 @@ def start_experiment(hostname, port, connection_key, link, room):
         with connect(f"ws://{hostname}:{port}/experiment/{link}/run/{room}", additional_headers={"authorization": f"{connection_key}"}) as websocket:
             logging.info(f"Connected to experiment {link}")
             environment_settings, agents_settings, experiment_settings = load_episode(websocket)
+            os.environ['SHARPIE_SESSION'] = str(experiment_settings['session_id'])
             logging.info(f"Starting experiment for room {room}")
             run_episode(websocket, environment_settings, agents_settings, experiment_settings)
         logging.info(f"Connection to {link} closed")
