@@ -105,7 +105,8 @@ class RunConsumerHelpers:
         exp_message = {
             'conda_environment': experiment.conda_environment,
             'target_fps': experiment.target_fps,
-            'wait_for_inputs': experiment.wait_for_inputs
+            'wait_for_inputs': experiment.wait_for_inputs,
+            'session_id': session.id
         }
 
         return {
