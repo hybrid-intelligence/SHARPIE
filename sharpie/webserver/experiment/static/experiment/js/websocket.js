@@ -7,8 +7,6 @@ export const websocket = new WebSocket(
 );
 
 
-
-
 websocket.onopen = function(e) {
     console.log("WebSocket connection established.");
 };
@@ -18,7 +16,6 @@ websocket.onerror = function(e) {
     console.log("WebSocket connection error.");
     console.log(e);
 }
-
 
 
 var startTime = Date.now();
@@ -42,7 +39,8 @@ function decodeImage(image){
     document.getElementById("image").src = url;
     document.getElementById("image").style.display = "block";
     document.getElementById("loading_div").style.display = "none";
-    console.log(`Image set (data URL), size: ${(image.length/1024).toFixed(1)}KB, elapsed: ${(performance.now()-startTime).toFixed(1)}ms`);
+    // The below log impacts performance, if it is required, we need to log it conditionally based on a debug flag
+    //console.log(`Image set (data URL), size: ${(image.length/1024).toFixed(1)}KB, elapsed: ${(performance.now()-startTime).toFixed(1)}ms`);
 }
 
 function inputsMappingFunction(inputs){
@@ -135,10 +133,13 @@ websocket.onmessage = function(e) {
                 // Clear the interval and input forward list
                 clearInterval(checkInterval);
                 clearAllVisualFeedback();
-                inputsForwarded = [];
                 // Clear submitted instruction after sending
                 if (textualInputs) {
                     submittedInstruction = null;
+                }
+                else {
+                    // Clear the input field for keyboard inputs
+                    inputsForwarded = [];
                 }
             }
         }, 100); // Check every 100ms
@@ -147,11 +148,20 @@ websocket.onmessage = function(e) {
         if(textualInputs){
             // For non-wait mode, still use submitted instruction
             action = submittedInstruction !== null ? submittedInstruction : defaultAction;
-            submittedInstruction = null;
         } else {
             action = inputsMappingFunction(inputsForwarded);
         }
-        sendAction(action);
+        if (action !== null) {
+            sendAction(action);
+            if(textualInputs){
+                submittedInstruction = null;
+            }
+            else {
+                //console.debug("[Web Socket] after send Action: ", inputsForwarded.length, " inputsForwarded: ", inputsForwarded);
+                clearAllVisualFeedback();
+                inputsForwarded = [];
+            }
+        }
     }
 
     // If the game is over
