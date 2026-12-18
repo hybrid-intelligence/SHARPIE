@@ -48,7 +48,8 @@ def start_game_room(start_server, noop_environment):
                 'files': {'environment': {'path': str(noop_environment), 'content': ''}},
                 'metadata': {'max_steps': max_steps}}))
             websocket.send(json.dumps(agents or {}))
-            websocket.send(json.dumps({'target_fps': 1000, 'wait_for_inputs': False}))
+            websocket.send(json.dumps({
+                'session_id': 1, 'target_fps': 1000, 'wait_for_inputs': False}))
             for message in websocket:
                 frame = json.loads(message)
                 received['frames'].append(frame)
