@@ -56,6 +56,26 @@ We also welcome documentation updates.
 - **Discussions**: Use the GitHub Discussions tab for high-level architectural ideas.
 - **Chat**: We have no dedicated chat yet, but are planning to set one up.
 
+## 6. Dependency Vulnerability Audit
+
+A scheduled workflow (`.github/workflows/dependency-audit.yml`) audits SHARPIE's dependencies daily against the OSV and PyPI advisory databases, in two views:
+
+- **Fresh install**: what a new `pip install -e .` resolves to today.
+- **Production venv**: the exact versions the deployed server is running.
+
+When known vulnerabilities are found, the pipeline fails and keeps a single open issue up to date ("Dependency audit findings", one section per view). A fully clean audit closes the issue.
+
+### Remediating a finding
+
+1. The issue lists the installed version and the versions that first fix each advisory.
+2. Raise the affected package's floor in `requirements.txt`:
+   - for a direct dependency, bump its `~=` floor (e.g. `django~=5.2.0` to `django~=5.2.19`);
+   - for a transitive dependency, add an explicit constraint (e.g. `cryptography>=50.0.3`).
+3. Regenerate the license report (`python scripts/generate_dependencies.py`) and commit it together with the constraint change.
+4. Push to `main`: the deployment installs with `pip install -e .`, which upgrades only packages that no longer satisfy their constraints, so exactly the affected package is upgraded and everything else stays frozen.
+
+If an advisory is deliberately accepted (no fixed release available, not exploitable here), add `--ignore-vuln <advisory-id>` to the matching audit job in `dependency-audit.yml`, with a one-line justification next to it.
+
 ---
 
 Thank you for helping us build a better partnership between humans and AI! 
