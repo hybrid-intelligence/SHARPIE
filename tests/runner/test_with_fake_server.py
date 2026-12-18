@@ -1,7 +1,5 @@
-"""Tests for the runner program against a real WebSocket server that plays SHARPIE's side."""
+"""Tests for the runner program with a small fake server that plays SHARPIE's side."""
 import json
-import subprocess
-import sys
 import threading
 
 import pytest
@@ -60,24 +58,6 @@ def start_game_room(start_server, noop_environment):
 
         return start_server(game_room), received, finished
     return start
-
-
-@pytest.fixture
-def start_runner():
-    """Return a function that starts the runner program against a server port;
-    all runner programs are stopped after the test."""
-    processes = []
-
-    def start(port, key='runner-key'):
-        process = subprocess.Popen([sys.executable, '-m', 'sharpie.runner.manage', 'runserver',
-                                    '--port', str(port), '--connection-key', key])
-        processes.append(process)
-        return process
-
-    yield start
-    for process in processes:
-        process.terminate()
-        process.wait()
 
 
 def test_runner_plays_an_episode_in_the_game_room(start_game_room):

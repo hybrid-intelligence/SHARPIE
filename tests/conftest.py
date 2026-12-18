@@ -1,11 +1,13 @@
 """Shared pytest fixtures for SHARPIE's tests."""
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import User
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,10 +23,13 @@ EXPERIMENT_LINK = 'test'
 ROOM = 'room1'
 
 
-@pytest.fixture
-def in_memory_channel_layer(settings):
-    """Use Channels' in-memory channel layer instead of Redis."""
-    settings.CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+@pytest.fixture(scope='module')
+def in_memory_channel_layer():
+    """Use Channels' in-memory channel layer instead of Redis. It is set for the whole test file,
+    so that it is in place before a Daphne test class starts its server."""
+    channel_layers = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+    with override_settings(CHANNEL_LAYERS=channel_layers):
+        yield
 
 
 @pytest.fixture
@@ -106,6 +111,24 @@ def room_path():
 def runner(db):
     """A runner registered with the server under a known connection key."""
     return Runner.objects.create(connection_key='runner-key')
+
+
+@pytest.fixture
+def start_runner():
+    """Return a function that starts the runner program against a server port;
+    all runner programs are stopped after the test."""
+    processes = []
+
+    def start(port, key='runner-key'):
+        process = subprocess.Popen([sys.executable, '-m', 'sharpie.runner.manage', 'runserver',
+                                    '--port', str(port), '--connection-key', key])
+        processes.append(process)
+        return process
+
+    yield start
+    for process in processes:
+        process.terminate()
+        process.wait()
 
 
 @pytest.fixture
