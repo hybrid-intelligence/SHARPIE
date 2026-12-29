@@ -13,6 +13,8 @@ class Policy:
         Initialize the policy.
         """
         # Define any necessary attributes here, such as action space, model parameters, etc.
+        # Read the SHARPIE_SESSION environment variable if you need the id of the current session,
+        # e.g. to keep a separate learning state for each session.
         pass
 
     def predict(self, observation):

@@ -1,11 +1,14 @@
 """Shared pytest fixtures for SHARPIE's tests."""
+import subprocess
+import sys
+import threading
 from pathlib import Path
 
 import numpy as np
 import pytest
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import User
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,10 +24,13 @@ EXPERIMENT_LINK = 'test'
 ROOM = 'room1'
 
 
-@pytest.fixture
-def in_memory_channel_layer(settings):
-    """Use Channels' in-memory channel layer instead of Redis."""
-    settings.CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+@pytest.fixture(scope='module')
+def in_memory_channel_layer():
+    """Use Channels' in-memory channel layer instead of Redis. It is set for the whole test file,
+    so that it is in place before a Daphne test class starts its server."""
+    channel_layers = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+    with override_settings(CHANNEL_LAYERS=channel_layers):
+        yield
 
 
 @pytest.fixture
@@ -109,6 +115,24 @@ def runner(db):
 
 
 @pytest.fixture
+def start_runner():
+    """Return a function that starts the runner program against a server port;
+    all runner programs are stopped after the test."""
+    processes = []
+
+    def start(port, key='runner-key'):
+        process = subprocess.Popen([sys.executable, '-m', 'sharpie.runner.manage', 'runserver',
+                                    '--port', str(port), '--connection-key', key])
+        processes.append(process)
+        return process
+
+    yield start
+    for process in processes:
+        process.terminate()
+        process.wait()
+
+
+@pytest.fixture
 async def room_connection(room_path):
     """Return a function that creates a connection to room1's game room, as a participant
     (by session ID) or as a runner; all connections are closed after the test."""
@@ -148,3 +172,10 @@ def pytest_collection_modifyitems(items):
     """Run the Daphne tests first: Daphne is started by forking the test process, which is only
     safe while no other threads are running."""
     items.sort(key=lambda item: item.get_closest_marker('daphne') is None)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Stop a Daphne test from forking the test process while other threads are running."""
+    if item.get_closest_marker('daphne') and threading.active_count() > 1:
+        pytest.fail('Daphne tests must run before other tests')

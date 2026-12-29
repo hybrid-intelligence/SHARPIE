@@ -120,5 +120,5 @@ testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "-ra", "--strict-markers", "--strict-config", "--cov"]
 markers = [
     "redis: starts a real Redis server (needs redis-server installed)",
-    "daphne: starts a real Daphne server and a browser; runs first (see tests/conftest.py)",
+    "daphne: starts a real Daphne server; runs first (see tests/conftest.py)",
 ]
