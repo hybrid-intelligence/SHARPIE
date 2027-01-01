@@ -80,6 +80,7 @@ websocket.onmessage = function(e) {
         var config_button = '<a href="config" class="btn btn-sm btn-outline-primary"><i class="bi bi-bootstrap-reboot"></i> configuration </a>';
         document.getElementById("loading_div").innerHTML = "<h3>Error: "+data.error+"</h3><br><h4>Go to back the " + config_button + " and try again</h4>";
         websocket.close();
+        return;
     }
 
     // Debug: log received data keys
@@ -93,7 +94,12 @@ websocket.onmessage = function(e) {
 
     // Logging what is the actual frame rate on the browser
     let currentTime = Date.now();
-    averageFPS.push(parseInt(1000.0 / (currentTime - startTime)));
+    let elapsedTime = currentTime - startTime;
+    if(elapsedTime > 0) {
+        const fps = parseInt(1000.0 / elapsedTime);
+        if (Number.isFinite(fps)) averageFPS.push(fps);
+    }
+
     startTime = Date.now();
 
     // Showing detailled info
@@ -166,7 +172,10 @@ websocket.onmessage = function(e) {
 
     // If the game is over
     if(data.terminated || data.truncated){
-        console.log("Game over, average FPS: ", average(averageFPS));
+        const validFPS = averageFPS.filter(Number.isFinite);
+        const avgFPS = validFPS.length > 0 ? average(validFPS) : null;
+
+        console.log("Game over, average FPS: ", avgFPS === null ? "N/A" : avgFPS.toFixed(1));
         if(data.redirect){
             // Wait and redirect to the experiment page
             document.getElementById("image").style.display = "none";

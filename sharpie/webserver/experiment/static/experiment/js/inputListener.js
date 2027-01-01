@@ -62,6 +62,13 @@ document.addEventListener('keydown', function(event) {
     //console.debug("[input listener] inputsForwarded: ", inputsForwarded.length, " inputsForwarded: ", inputsForwarded);
     const input = event.key;
 
+    // If textualInputs is enabled, we allow typing into text boxes and contenteditable elements
+    // Textual Inputs takes precedence over listened inputs and takes priority
+    if (textualInputs &&  event.target instanceof HTMLElement &&
+        (event.target.matches("input, textarea") || event.target.isContentEditable) ) {
+        return;
+    }
+
     // Check if the input is in the list of listened inputs
     // If not, we ignore it immediately and do not prevent default behavior
     if (!inputsListened.includes(input)) return;

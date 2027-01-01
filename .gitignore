@@ -196,3 +196,7 @@ sharpie/benchmark/benchmark/results/*
 # Code agents
 .claude
 
+node_modules/
+coverage/
+.secrets
+.nvmrc
