@@ -199,4 +199,3 @@ sharpie/benchmark/benchmark/results/*
 node_modules/
 coverage/
 .secrets
-.nvmrc

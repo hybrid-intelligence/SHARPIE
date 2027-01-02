@@ -12,7 +12,13 @@ jobs:
       pull-requests: write  # post and update the coverage comment
       contents: read        # check out the code
     steps:
-      - uses: actions/checkout@v4
+      - name: Check runner OS
+        run: |
+          cat /etc/os-release
+          env | grep -i image
+
+      - name: Checkout SHARPIE
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
 
@@ -21,14 +27,29 @@ jobs:
         with:
           repository: hybrid-intelligence/SHARPIE_Gallery
           path: SHARPIE_Gallery
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: init.defaultBranch
+          GIT_CONFIG_VALUE_0: main
+
+      - name: Set Gallery path for act
+        if: ${{ env.ACT }}
+        run: echo "SHARPIE_GALLERY_DIR=$(cd ./SHARPIE_Gallery && pwd -P)" >> "$GITHUB_ENV"
+
+      - name: Set Gallery path for GitHub
+        if: ${{ !env.ACT }}
+        run: echo "SHARPIE_GALLERY_DIR=$GITHUB_WORKSPACE/SHARPIE_Gallery" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@v3
         with:
           python-version: '3.13'
 
-      - name: Install graphviz
-        run: sudo apt-get install -y graphviz graphviz-dev
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz graphviz-dev
 
       - name: Install Redis
         run: sudo apt-get install -y redis-server
@@ -38,16 +59,32 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[test]"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check Node and npm versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install npm JavaScript dependencies
+        run: npm ci
+
+      - name: Run JavaScript unit tests
+        run: npm run test:coverage
+
       - name: Install the browser
         run: playwright install --with-deps chromium
 
+      
       - name: Run tests
         run: pytest
-        env:
-          SHARPIE_GALLERY_DIR: ${{ github.workspace }}/SHARPIE_Gallery
-
+      
       - name: Coverage comment
-        if: github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && !env.ACT
         uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
         with:
           GITHUB_TOKEN: ${{ github.token }}
