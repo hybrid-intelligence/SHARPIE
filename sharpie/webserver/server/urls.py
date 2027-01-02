@@ -29,4 +29,5 @@ urlpatterns = [
     path("experiment/", include("sharpie.webserver.experiment.urls")),
     path('accounts/', include("sharpie.webserver.accounts.urls")),
     path('admin/', admin.site.urls),
+    path('api/', include("sharpie.api.urls")),
 ]
